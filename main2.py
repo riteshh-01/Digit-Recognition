@@ -540,7 +540,7 @@ st.markdown(
     """
 <div class="app-header">
   <div>
-    <h1 class="app-title">Handwritten Digit Recognition</h1>
+    <h1 class="app-title">Digit Recognition</h1>
     <p class="app-subtitle">Real-time 0–9 classification with live 28×28 preprocessing inspection.</p>
   </div>
   <div class="meta-pill">Keras 3 ANN · 109,386 Params · 28×28</div>
@@ -605,7 +605,7 @@ with st.sidebar:
 # Input Selection
 # ---------------------------------------------------------------------------
 uploaded_file = st.file_uploader(
-    "Upload a handwritten digit image",
+    "Upload a digit image",
     type=["png", "jpg", "jpeg"],
     help="Supports grayscale, RGB, and transparent PNG images.",
 )
