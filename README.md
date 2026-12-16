@@ -32,10 +32,11 @@ Load these directly from the sidebar's **Quick Test Samples** selector or upload
 ## Run Locally
 
 ```bash
-git clone [https://github.com/riteshh-01/Digit-Recognition.git](https://github.com/riteshh-01/Digit-Recognition.git)
+git clone https://github.com/riteshh-01/Digit-Recognition.git
 cd Digit-Recognition
 pip install -r requirements.txt
-streamlit run main.py
+streamlit run main2.py
+
 ```
 
 ---
