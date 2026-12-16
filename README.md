@@ -1,129 +1,89 @@
-<div align="center">
+# Digit Recognition
 
-# Handwritten Digit Recognition
+![Python](https://img.shields.io/badge/Python-3.10+-0d1117?style=flat&logo=python&logoColor=e6edf3)
+![TensorFlow](https://img.shields.io/badge/TensorFlow_/_Keras_3-0d1117?style=flat&logo=tensorflow&logoColor=e6edf3)
+![Streamlit](https://img.shields.io/badge/Streamlit-0d1117?style=flat&logo=streamlit&logoColor=e6edf3)
+![OpenCV](https://img.shields.io/badge/OpenCV-0d1117?style=flat&logo=opencv&logoColor=e6edf3)
 
-**Real-time handwritten digit classification (0–9) powered by a TensorFlow/Keras ANN and Streamlit.**
+An interactive Streamlit web application for classifying handwritten digits (`0–9`) using a pre-trained TensorFlow/Keras Artificial Neural Network, with automatic background polarity detection and a live `28×28` preprocessing inspector.
 
-<p>
-  <img src="https://img.shields.io/badge/Python-3.10+-18181b?style=flat-square&logo=python&logoColor=white" alt="Python" />
-  <img src="https://img.shields.io/badge/TensorFlow-Keras_3-18181b?style=flat-square&logo=tensorflow&logoColor=white" alt="TensorFlow" />
-  <img src="https://img.shields.io/badge/Streamlit-Web_App-18181b?style=flat-square&logo=streamlit&logoColor=white" alt="Streamlit" />
-  <img src="https://img.shields.io/badge/OpenCV-Preprocessing-18181b?style=flat-square&logo=opencv&logoColor=white" alt="OpenCV" />
-  <img src="https://img.shields.io/badge/NumPy-Computation-18181b?style=flat-square&logo=numpy&logoColor=white" alt="NumPy" />
-</p>
-
-<p>
-  <a href="#overview">Overview</a> •
-  <a href="#inference-pipeline">Pipeline</a> •
-  <a href="#model-architecture">Architecture</a> •
-  <a href="#project-structure">Structure</a> •
-  <a href="#quick-start">Quick Start</a>
-</p>
-
-</div>
-
----
-
-## Overview
-
-A lightweight deep learning web application that classifies uploaded handwritten digit images into digits `0–9`. Built with a pre-trained Sequential Artificial Neural Network (`ann_model.keras`) and a minimal Streamlit interface, the app handles grayscale conversion, resizing, pixel normalization, and single-pass inference automatically.
-
-### Highlights
-
-- **Instant Inference:** Loads a compact `109,386`-parameter Keras model (`compile=False`) for fast predictions without retraining.
-- **Format Agnostic:** Accepts `.png`, `.jpg`, and `.jpeg` uploads in RGB or grayscale.
-- **Automated Preprocessing:** Converts images to single-channel luminance, resizes to `28×28`, and normalizes pixel values to `[0, 1]`.
-- **Included Test Set:** Ships with ready-to-use sample digit images inside `samples/`.
-
-<!-- Uncomment once you add an app screenshot to the repository root
-## Demo
-
-<div align="center">
-  <img src="demo.png" alt="Handwritten Digit Recognition App Preview" width="720" />
-</div>
--->
-
----
-
-## Inference Pipeline
-
-```mermaid
-flowchart LR
-    A[Upload Image<br/>PNG / JPG / JPEG] --> B[Grayscale Conversion<br/>PIL Mode 'L']
-    B --> C[Resize<br/>28 × 28 px]
-    C --> D[Normalize & Reshape<br/>0–1 · Shape 1,28,28]
-    D --> E[Keras ANN<br/>ann_model.keras]
-    E --> F[Argmax Output<br/>Predicted Digit 0–9]
+```text
+Upload / Sample ─▶ EXIF & Alpha Fix ─▶ Polarity & Framing ─▶ Resize (28×28) ─▶ ANN (784 → 128 → 64 → 10) ─▶ Probabilities (0–9)
 ```
 
 ---
 
-## Model Architecture
+## Features
 
-The classifier uses a fully connected Sequential ANN trained with **Adam** (`lr=0.001`) and **Sparse Categorical Cross-Entropy** loss.
+- **Automatic Polarity Detection** — Works out of the box with both white-on-black MNIST crops and dark ink on white paper, with a sidebar override when needed.
+- **Live `28×28` Pipeline Inspector** — Displays the original grayscale upload side by side with the exact nearest-neighbor `28×28` tensor fed into the model, plus an expandable normalized pixel matrix.
+- **Confidence & Probability Breakdown** — Renders the top predicted digit, confidence badge, runner-up class, and a full `0–9` softmax probability distribution.
+- **MNIST Framing Controls** — Includes an optional **Smart Center & Contrast** mode (bounding-box crop + center-of-mass `20×20` alignment) and an **Outer Border Trim** slider for boxed screenshots or phone photos.
+- **Cached Inference & Built-in Samples** — Caches `ann_model.keras` (`109,386` parameters) across reruns with `@st.cache_resource` and lets you load test digits directly from `samples/`.
 
-| Layer | Type | Output Shape | Activation | Parameters |
+## Sample Inputs
+
+Load these directly from the sidebar's **Quick Test Samples** selector or upload your own `.png` / `.jpg` / `.jpeg` images:
+
+| `digit_7_a.png` | `digit_7_b.png` | `digit_9_a.png` | `digit_9_b.png` |
+| :---: | :---: | :---: | :---: |
+| <img src="samples/digit_7_a.png" width="72" alt="Sample 7" /> | <img src="samples/digit_7_b.png" width="72" alt="Sample 7" /> | <img src="samples/digit_9_a.png" width="72" alt="Sample 9" /> | <img src="samples/digit_9_b.png" width="72" alt="Sample 9" /> |
+
+## Run Locally
+
+```bash
+git clone [https://github.com/riteshh-01/Handwritten-Digit-Recognition.git](https://github.com/riteshh-01/Handwritten-Digit-Recognition.git)
+cd Handwritten-Digit-Recognition
+pip install -r requirements.txt
+streamlit run main.py
+```
+
+---
+
+## Technical Details
+
+<details>
+<summary><strong>Model Architecture & Training Config</strong></summary>
+<br />
+
+| Layer | Type | Output Shape | Activation | Params |
 | :--- | :--- | :--- | :--- | ---: |
 | Input | `InputLayer` | `(None, 28, 28)` | — | `0` |
 | Flatten | `Flatten` | `(None, 784)` | — | `0` |
 | Hidden 1 | `Dense` | `(None, 128)` | `relu` | `100,480` |
 | Hidden 2 | `Dense` | `(None, 64)` | `relu` | `8,256` |
 | Output | `Dense` | `(None, 10)` | `softmax` | `650` |
-| **Total** | | | | **`109,386`** |
 
----
+- **Total Parameters:** `109,386`
+- **Optimizer:** Adam (`learning_rate=0.001`)
+- **Loss:** `sparse_categorical_crossentropy`
+- **Metric:** `accuracy`
 
-## Tech Stack
+</details>
 
-| Category | Tools |
-| :--- | :--- |
-| **Core Language** | Python |
-| **Deep Learning** | TensorFlow, Keras |
-| **Image Processing** | OpenCV, Pillow, NumPy |
-| **Web Interface** | Streamlit |
+<details>
+<summary><strong>Preprocessing Controls</strong></summary>
+<br />
 
----
+- **Background Polarity:** Defaults to `Auto-detect` using median pixel intensity to flip light backgrounds to MNIST's white-on-black format automatically.
+- **Smart Center & Contrast:** Uses Otsu thresholding to isolate the digit, suppresses background noise, and centers the stroke inside a `20×20` box by center of mass. Recommended for hand-drawn photos or off-center scans.
+- **Trim Outer Border (%):** Strips `0–20%` from the image edges before resizing to prevent dark frames or borders from distorting predictions.
+- **Safe Image Loading:** Corrects mobile EXIF orientation and composites transparent PNGs onto a contrasting background before grayscale conversion.
 
-## Project Structure
+</details>
+
+<details>
+<summary><strong>Project Structure</strong></summary>
+<br />
 
 ```text
 Handwritten-Digit-Recognition/
-├── main.py              # Streamlit interface & image inference pipeline
-├── ann_model.keras      # Pre-trained Keras Sequential ANN weights & config
-├── requirements.txt     # Python package dependencies
-├── samples/             # Sample 28×28-compatible digit images for testing
-├── .gitignore           # Ignored cache and environment files
-└── README.md            # Project documentation
+├── main.py              # Interactive Streamlit UI, preprocessing & inference pipeline
+├── ann_model.keras      # Pre-trained Keras 3 Sequential ANN model
+├── requirements.txt     # Dependencies (streamlit, tensorflow, numpy, pillow, opencv)
+├── samples/             # Ready-to-test digit images loaded in the sidebar
+├── .gitignore
+└── README.md
 ```
 
----
-
-## Quick Start
-
-### 1. Clone the repository
-
-```bash
-git clone [https://github.com/riteshh-01/Handwritten-Digit-Recognition.git](https://github.com/riteshh-01/Handwritten-Digit-Recognition.git)
-cd Handwritten-Digit-Recognition
-```
-
-### 2. Install dependencies
-
-```bash
-pip install -r requirements.txt
-```
-
-### 3. Launch the application
-
-```bash
-streamlit run main.py
-```
-
-> [!TIP]
-> For best accuracy, upload images featuring a **white digit on a dark/black background** (such as the files inside `samples/`). If you are testing dark ink on a white page, uncomment `# img = 255 - img` in `main.py`.
-
----
-
-<div align="center">
-  Built by <a href="https://github.com/riteshh-01">Ritesh Kumar Anand</a>
-</div>
+</details>
