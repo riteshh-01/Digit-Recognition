@@ -43,10 +43,6 @@ st.markdown(
     --text-primary: #fafafa;
     --text-secondary: #a1a1aa;
     --text-muted: #71717a;
-    --accent: #f4f4f5;
-    --accent-green: #22c55e;
-    --accent-amber: #f59e0b;
-    --accent-red: #ef4444;
 }
 
 html, body, [class*="css"] {
@@ -67,6 +63,24 @@ section[data-testid="stSidebar"] {
     padding-top: 2rem;
     padding-bottom: 3rem;
     max-width: 1180px;
+}
+
+/* Responsive Non-Overlapping Images */
+[data-testid="stImage"] {
+    width: 100% !important;
+}
+
+[data-testid="stImage"] > div {
+    width: 100% !important;
+}
+
+[data-testid="stImage"] img {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    border-radius: 10px;
+    border: 1px solid var(--border-subtle);
+    display: block;
 }
 
 /* Header */
@@ -331,7 +345,7 @@ def get_sample_files() -> list[Path]:
 
 
 def load_grayscale_image(source) -> tuple[Image.Image, tuple[int, int]]:
-    """Safely open an image, fix EXIF rotation, and handle RGBA transparency."""
+    """Open an image safely, fix EXIF rotation, and handle RGBA transparency."""
     raw = Image.open(source)
     raw = ImageOps.exif_transpose(raw)
     orig_size = raw.size
@@ -343,8 +357,11 @@ def load_grayscale_image(source) -> tuple[Image.Image, tuple[int, int]]:
         alpha = np.array(rgba.getchannel("A"))
         rgb_gray = np.array(rgba.convert("L"))
         opaque = rgb_gray[alpha > 20]
-        # Composite onto white if strokes are dark, black if strokes are light
-        bg_color = (255, 255, 255) if (opaque.size > 0 and np.mean(opaque) < 128) else (0, 0, 0)
+        bg_color = (
+            (255, 255, 255)
+            if (opaque.size > 0 and np.mean(opaque) < 128)
+            else (0, 0, 0)
+        )
         canvas = Image.new("RGB", rgba.size, bg_color)
         canvas.paste(rgba, mask=rgba.getchannel("A"))
         gray = canvas.convert("L")
@@ -354,24 +371,56 @@ def load_grayscale_image(source) -> tuple[Image.Image, tuple[int, int]]:
     return gray, orig_size
 
 
+def strip_outer_border(img: np.ndarray) -> tuple[np.ndarray, bool]:
+    """Automatically remove solid frame borders along the outer 12% edges."""
+    h, w = img.shape
+    if h < 20 or w < 20:
+        return img, False
+
+    bright = img > 40
+    max_y = max(2, int(h * 0.12))
+    max_x = max(2, int(w * 0.12))
+
+    row_ratio = bright.mean(axis=1)
+    col_ratio = bright.mean(axis=0)
+
+    top, bottom, left, right = 0, h, 0, w
+    trimmed = False
+
+    top_lines = np.where(row_ratio[:max_y] > 0.65)[0]
+    if top_lines.size > 0:
+        top = int(top_lines[-1]) + 2
+        trimmed = True
+
+    bottom_lines = np.where(row_ratio[h - max_y :] > 0.65)[0]
+    if bottom_lines.size > 0:
+        bottom = (h - max_y) + int(bottom_lines[0]) - 2
+        trimmed = True
+
+    left_lines = np.where(col_ratio[:max_x] > 0.65)[0]
+    if left_lines.size > 0:
+        left = int(left_lines[-1]) + 2
+        trimmed = True
+
+    right_lines = np.where(col_ratio[w - max_x :] > 0.65)[0]
+    if right_lines.size > 0:
+        right = (w - max_x) + int(right_lines[0]) - 2
+        trimmed = True
+
+    if trimmed and (bottom - top) >= 10 and (right - left) >= 10:
+        return img[top:bottom, left:right], True
+    return img, False
+
+
 def preprocess_digit(
     gray_image: Image.Image,
     color_mode: str,
     smart_center: bool,
-    border_trim_pct: int,
 ) -> tuple[np.ndarray, np.ndarray, dict]:
     """Convert grayscale PIL image into normalized (1, 28, 28) float32 tensor."""
     img = np.array(gray_image, dtype=np.uint8)
 
-    # 1. Optional outer border trim (useful for boxed/framed drawings)
-    if border_trim_pct > 0:
-        h, w = img.shape
-        dy = int(h * border_trim_pct / 100)
-        dx = int(w * border_trim_pct / 100)
-        if h - 2 * dy >= 4 and w - 2 * dx >= 4:
-            img = img[dy : h - dy, dx : w - dx]
-
-    # 2. Polarity handling (MNIST expects white digit on black background)
+    # 1. Polarity handling (MNIST expects white digit on black background)
     median_val = float(np.median(img))
     is_light_bg = median_val > 127.0
     if color_mode == "Dark digit on light background" or (
@@ -382,7 +431,10 @@ def preprocess_digit(
     else:
         inverted = False
 
-    # 3. Resize to 28x28 (either direct or MNIST-style 20x20 centered fit)
+    # 2. Automatically strip boxed frame borders if present
+    img, border_trimmed = strip_outer_border(img)
+
+    # 3. Resize to 28x28 (MNIST-style 20x20 centered fit or direct resize)
     if smart_center:
         _, thresh = cv2.threshold(img, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
         coords = cv2.findNonZero(thresh)
@@ -396,7 +448,6 @@ def preprocess_digit(
             y2 = min(img.shape[0], y + bh + pad)
             cropped = img[y1:y2, x1:x2]
 
-            # Denoise background floor and stretch foreground contrast
             bg_floor = float(np.percentile(img, 40))
             cleaned = np.clip(cropped.astype(np.float32) - bg_floor, 0.0, 255.0)
             max_val = float(cleaned.max())
@@ -442,6 +493,7 @@ def preprocess_digit(
     meta = {
         "inverted": inverted,
         "detected_bg": "Light" if is_light_bg else "Dark",
+        "border_trimmed": border_trimmed,
         "active_pct": float(np.mean(normalized > 0.15) * 100.0),
         "max_intensity": float(normalized.max()),
         "mean_intensity": float(normalized.mean()),
@@ -517,17 +569,8 @@ with st.sidebar:
 
     smart_center = st.toggle(
         "Smart Center & Contrast",
-        value=False,
-        help="Crops the digit, suppresses background noise, and aligns it inside a 20×20 MNIST center-of-mass frame. Best for hand-drawn photos or off-center digits.",
-    )
-
-    border_trim_pct = st.slider(
-        "Trim outer border (%)",
-        min_value=0,
-        max_value=20,
-        value=0,
-        step=2,
-        help="Removes black or white frame borders around boxed digit screenshots before classification.",
+        value=True,
+        help="Removes noise, crops the digit, and aligns it inside a 20×20 MNIST center-of-mass frame.",
     )
 
     sample_files = get_sample_files()
@@ -568,8 +611,10 @@ uploaded_file = st.file_uploader(
 )
 
 active_source = uploaded_file if uploaded_file is not None else selected_sample
-source_label = uploaded_file.name if uploaded_file is not None else (
-    f"samples/{selected_sample.name}" if selected_sample is not None else ""
+source_label = (
+    uploaded_file.name
+    if uploaded_file is not None
+    else (f"samples/{selected_sample.name}" if selected_sample is not None else "")
 )
 
 if active_source is None:
@@ -598,7 +643,6 @@ img_28, input_tensor, meta = preprocess_digit(
     gray_image=gray_image,
     color_mode=color_mode,
     smart_center=smart_center,
-    border_trim_pct=border_trim_pct,
 )
 
 raw_prediction = model.predict(input_tensor, verbose=0)
@@ -624,16 +668,20 @@ with left_col:
     img_col_1, img_col_2 = st.columns(2, gap="medium")
 
     with img_col_1:
-        st.image(gray_image, caption="Original (Grayscale)", width=210)
+        st.image(gray_image, caption="Original (Grayscale)")
 
     with img_col_2:
-        # Upscale 28x28 with nearest-neighbor so the pixel grid stays sharp
         pixel_preview = Image.fromarray(img_28).resize(
             (224, 224), resample=Image.Resampling.NEAREST
         )
-        st.image(pixel_preview, caption="Model Input (28×28)", width=210)
+        st.image(pixel_preview, caption="Model Input (28×28)")
 
     polarity_label = "Inverted" if meta["inverted"] else "Original"
+    border_chip = (
+        '<span class="stat-chip">Border: Auto-stripped</span>'
+        if meta["border_trimmed"]
+        else ""
+    )
     st.markdown(
         f"""
 <div class="chip-row">
@@ -641,6 +689,7 @@ with left_col:
   <span class="stat-chip">Source: {orig_size[0]}×{orig_size[1]}</span>
   <span class="stat-chip">Polarity: {polarity_label} ({meta["detected_bg"]} BG)</span>
   <span class="stat-chip">Stroke Area: {meta["active_pct"]:.1f}%</span>
+  {border_chip}
 </div>
 """,
         unsafe_allow_html=True,
@@ -652,15 +701,8 @@ with left_col:
         )
     elif meta["mean_intensity"] > 0.72:
         st.warning(
-            "Most of the 28×28 input is bright white. Switch **Background polarity** or increase **Trim outer border** if the image has a frame."
+            "Most of the 28×28 input is bright white. Try switching **Background polarity** in the sidebar."
         )
-
-    with st.expander("Inspect normalized 28×28 matrix"):
-        matrix_lines = [
-            " ".join(f"{val:.1f}" for val in row)
-            for row in input_tensor[0]
-        ]
-        st.code("\n".join(matrix_lines), language="text")
 
 with right_col:
     st.markdown('<div class="section-label">Classification Result</div>', unsafe_allow_html=True)
