@@ -25,9 +25,9 @@ Upload / Sample ─▶ EXIF & Alpha Fix ─▶ Polarity & Framing ─▶ Resize 
 
 Load these directly from the sidebar's **Quick Test Samples** selector or upload your own `.png` / `.jpg` / `.jpeg` images:
 
-| `digit_7_a.png` | `digit_7_b.png` | `digit_9_a.png` | `digit_9_b.png` |
+| `digit_7_a.png` | `digit_7_b.png` | `digit_4.png` | `digit_9_b.png` |
 | :---: | :---: | :---: | :---: |
-| <img src="samples/digit_7_a.png" width="72" alt="Sample 7" /> | <img src="samples/digit_7_b.png" width="72" alt="Sample 7" /> | <img src="samples/digit_9_a.png" width="72" alt="Sample 9" /> | <img src="samples/digit_9_b.png" width="72" alt="Sample 9" /> |
+| <img src="samples/digit_7_a.png" width="72" alt="Sample 7" /> | <img src="samples/digit_7_b.png" width="72" alt="Sample 7" /> | <img src="samples/digit_4.png" width="72" alt="Sample 9" /> | <img src="samples/digit_9_b.png" width="72" alt="Sample 9" /> |
 
 ## Run Locally
 
